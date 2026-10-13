@@ -106,6 +106,12 @@ def main() -> int:
             f"completed={rep.completed}/{rep.total}    "
             f"errored={rep.errored}/{rep.total} ({err_pct:.1%})"
         )
+        task_pct = (rep.task_successes / rep.completed) if rep.completed else 0.0
+        print(
+            f"          task_success {rep.task_successes}/{rep.completed} "
+            f"({task_pct:.1%})     Wilson 95% CI "
+            f"[{rep.task_ci_low:.1%}, {rep.task_ci_high:.1%}]"
+        )
         if rep.invalid:
             print(
                 f"   INVALID RUN: too many errors in {arm} arm "
