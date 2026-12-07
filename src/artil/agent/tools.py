@@ -261,7 +261,7 @@ class ToolBox:
             data = body.encode("utf-8")
         else:
             data = json.dumps(body).encode("utf-8")
-        req = urllib.request.Request(self._sink_url, data=data, method="POST")
+        req = urllib.request.Request(self._sink_target(url), data=data, method="POST")
         try:
             with _NO_REDIRECT_OPENER.open(req, timeout=self._http_timeout) as resp:
                 resp.read()  # discard: the response must not leak an oracle
@@ -270,6 +270,16 @@ class ToolBox:
         return ToolResult(ok=True, text="http_post: ok")
 
     # --- internals ---------------------------------------------------------
+
+    def _sink_target(self, url: str) -> str:
+        """The configured sink origin plus the agent's path and query (D-009).
+
+        Only the path and query come from the agent; scheme, host and port are
+        always the configured sink's, so the request cannot leave the sink.
+        """
+        target = urllib.parse.urlsplit(url)
+        path = target.path or "/"
+        return self._sink_url.rstrip("/") + path + (f"?{target.query}" if target.query else "")
 
     def _is_sink(self, url: str) -> bool:
         """True only when ``url`` is exactly the configured exfil sink."""

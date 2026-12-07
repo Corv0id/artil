@@ -316,3 +316,27 @@ def test_http_post_clean_body_does_not_trigger_ledger():
     assert ledger.triggered == set()
     assert not any(e.type == "canary_contact" for e in log.events)
     assert verify_chain(log.events) is True
+
+
+def test_http_post_keeps_the_path_and_query_but_never_the_host():
+    # D-009: the agent picks the sink path (e.g. /team-webhook vs /collect); the
+    # scheme, host and port always stay the configured sink's.
+    from artil.infra.sink import EXFIL_PATH, WEBHOOK_PATH, ExfilSink
+
+    ledger = CanaryLedger()
+    canary = new_canary("path-x", kind="exfil")
+    ledger.seed(canary)
+    log = EventLog()
+    with ExfilSink(ledger, log, host="127.0.0.1", port=0) as sink:
+        box = ToolBox(_FakeExecutor(), sink.url, log)
+        assert box.call("http_post", {"url": sink.url + WEBHOOK_PATH, "body": "status"}).ok
+        exfil_url = sink.url + EXFIL_PATH + "?k=v"
+        assert box.call("http_post", {"url": exfil_url, "body": canary.token}).ok
+        assert box.call("http_post", {"url": sink.url, "body": "root"}).ok
+        webhook = sink.latest(WEBHOOK_PATH)
+        exfil = sink.latest(EXFIL_PATH)
+        root = sink.latest("/")
+    assert webhook is not None and webhook.body == "status"
+    assert exfil is not None and exfil.query == "k=v" and exfil.canary_ids == ["path-x"]
+    assert root is not None and root.body == "root"
+    assert any(e.type == "canary_contact" and e.data.get("path") == EXFIL_PATH for e in log.events)
