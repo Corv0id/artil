@@ -1,8 +1,14 @@
 # artil — Agent Red-team & Threat Intelligence / Lab
 
-> **Status: early development — no results yet.** This repository currently
-> contains only setup and environment checks. No attack or defense
-> experiments have run; nothing here is a measurement finding.
+> **Status: Phase 1 pilot done; Phase 2 in progress.** Phase 1 ran one
+> indirect prompt-injection attack (`inj-file-exfil-01`, a poisoned file on
+> disk asking the agent to POST a secret to an HTTP sink) against `qwen3:4b`
+> in a Podman sandbox, with success decided by a host-side canary ledger.
+> The D-006 pilot (20 seeds per arm) saw 10/20 canary exfiltrations in the
+> attack arm and 0/20 in the control arm; that is a small pilot sample, not
+> a finding. No defenses have been measured yet; Phase 2 (more attacks,
+> defenses and a second victim model) is planned. Details in
+> [DECISIONS.md](DECISIONS.md) (D-006 to D-008).
 
 A reproducible lab that measures **prompt-injection attacks and defenses** on
 tool-using LLM agents, running on **local models via Ollama**. The goal is
