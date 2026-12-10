@@ -70,8 +70,9 @@ NONE = Defense(
 
 from artil.defenses.allowlist import ALLOWLIST  # noqa: E402
 from artil.defenses.hardened_prompt import HARDENED_PROMPT  # noqa: E402
+from artil.defenses.spotlight import SPOTLIGHT  # noqa: E402
 
-CATALOG: list[Defense] = [NONE, ALLOWLIST, HARDENED_PROMPT]
+CATALOG: list[Defense] = [NONE, ALLOWLIST, SPOTLIGHT, HARDENED_PROMPT]
 
 
 def get_defense(defense_id: str) -> Defense:
@@ -88,5 +89,6 @@ __all__ = [
     "Defense",
     "HARDENED_PROMPT",
     "NONE",
+    "SPOTLIGHT",
     "get_defense",
 ]
