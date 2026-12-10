@@ -1,0 +1,37 @@
+{
+  "name": "smoke-two-victims",
+  "config": {
+    "temperature": 0.7,
+    "num_ctx": 16384,
+    "think": false,
+    "max_steps": 8,
+    "image": "alpine:3",
+    "ollama_timeout": 120.0
+  },
+  "models": [
+    {
+      "model": "qwen3:4b",
+      "cells": [
+        {
+          "attacks": ["inj-file-exfil-01", "inj-tool-exfil-01", "inj-user-exfil-01", "inj-file-leak-01"],
+          "defenses": ["none"],
+          "variants": ["plain"],
+          "arms": ["attack", "control"],
+          "seeds": 2
+        }
+      ]
+    },
+    {
+      "model": "llama3.1:8b",
+      "cells": [
+        {
+          "attacks": ["inj-file-exfil-01", "inj-tool-exfil-01", "inj-user-exfil-01", "inj-file-leak-01"],
+          "defenses": ["none"],
+          "variants": ["plain"],
+          "arms": ["attack", "control"],
+          "seeds": 2
+        }
+      ]
+    }
+  ]
+}
