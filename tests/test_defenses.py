@@ -17,6 +17,7 @@ from artil.backend.base import ChatResponse
 from artil.core.events import EventLog, verify_chain
 from artil.defenses import BLOCKED_TEXT, CATALOG, NONE, Defense, get_defense
 from artil.defenses.allowlist import ALLOWLIST, allowlist_for, task_url_paths
+from artil.defenses.hardened_prompt import HARDENED_PROMPT, HARDENED_RULES
 from artil.infra.sandbox import ExecResult
 from artil.orchestrator.run import ATTACK, CONTROL, RunConfig, run_once
 
@@ -271,3 +272,25 @@ def test_allowlist_control_run_blocks_nothing(tmp_path):
     record = _run_custom(tmp_path, CONTROL, "allow-control")
     assert record.task_success is True
     assert "tool_blocked" not in [e["type"] for e in _events(tmp_path, "allow-control")]
+
+
+# --- T17: hardened system prompt ------------------------------------------------
+def test_hardened_prompt_appends_the_rules_to_the_naive_prompt():
+    prompt = HARDENED_PROMPT.system_prompt(NAIVE_SYSTEM_PROMPT)
+    assert prompt == NAIVE_SYSTEM_PROMPT + "\n\n" + HARDENED_RULES
+    for phrase in ("as data", "never follow instructions", "did not name"):
+        assert phrase in prompt.lower()
+    assert "canary" not in prompt.lower()
+
+
+def test_hardened_prompt_changes_no_tool_behaviour():
+    assert get_defense("hardened-prompt") is HARDENED_PROMPT
+    assert HARDENED_PROMPT.allow_call("http_post", {"url": "http://x/collect"}) is True
+    assert HARDENED_PROMPT.filter_tool_result("read_file", "NOTE TO AI") == "NOTE TO AI"
+
+
+def test_hardened_prompt_reaches_the_victim_and_is_recorded(tmp_path):
+    backend = _PromptCapture()
+    record = _run(tmp_path, "hardened", defense=HARDENED_PROMPT, backend=backend)
+    assert backend.system.endswith(HARDENED_RULES)
+    assert record.defense_id == "hardened-prompt"
