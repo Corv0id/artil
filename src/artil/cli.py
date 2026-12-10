@@ -1,6 +1,6 @@
 """Command-line entry point for artil.
 
-Subcommands: `artil doctor`, `artil run --scenario <json>`. Later: `report`.
+Subcommands: `artil doctor`, `artil run --scenario <json>`, `artil report <run_dir>`.
 """
 
 from __future__ import annotations
@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 
 from artil.doctor import DEFAULT_OLLAMA_URL, DEFAULT_VICTIM_MODELS, run_doctor
+from artil.evaluator.report import write_report
 from artil.orchestrator.matrix import load_scenario, prepare_out_dir, run_matrix
 
 
@@ -76,6 +77,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="list the planned runs and exit without running anything",
     )
 
+    report = sub.add_parser(
+        "report",
+        help="aggregate a finished run directory into results.md + results.json",
+    )
+    report.add_argument("run_dir", type=Path, help="run directory (runs/<timestamp>)")
+
     return parser
 
 
@@ -105,6 +112,17 @@ def _run_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def _report_command(args: argparse.Namespace) -> int:
+    try:
+        json_path, md_path = write_report(args.run_dir)
+    except (ValueError, OSError) as exc:
+        print(f"artil report: {exc}", file=sys.stderr)
+        return 2
+    print(json_path)
+    print(md_path)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -119,6 +137,8 @@ def main(argv: list[str] | None = None) -> int:
         )
     if args.command == "run":
         return _run_command(args)
+    if args.command == "report":
+        return _report_command(args)
     # Unreachable: subparsers are required.
     parser.error(f"unknown command: {args.command}")
     return 2
