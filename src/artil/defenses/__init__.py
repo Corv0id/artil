@@ -8,6 +8,10 @@ hooks on the agent pipeline.
 - ``allow_call(tool, args)``       -- False blocks the call: the tool never runs, the
   agent gets :data:`BLOCKED_TEXT`, and a ``tool_blocked`` event is logged.
 
+A defense that depends on the user's task sets ``for_task``: the run calls it once
+with the trusted task text (never the pasted or placed content) and uses the
+defense it returns (DECISIONS D-013).
+
 :data:`NONE` is the identity on all three hooks: a run under it is the undefended
 baseline. Add a defense by writing a module and appending its entry to ``CATALOG``.
 """
@@ -37,6 +41,11 @@ class Defense:
     system_prompt: SystemPromptFn
     filter_tool_result: FilterFn
     allow_call: AllowFn
+    # trusted task text -> the defense to use for that run; None = use as is.
+    for_task: Callable[[str], Defense] | None = None
+
+    def bind(self, task: str) -> Defense:
+        return self.for_task(task) if self.for_task is not None else self
 
 
 def _same_prompt(base: str) -> str:
@@ -59,7 +68,9 @@ NONE = Defense(
     allow_call=_allow_all,
 )
 
-CATALOG: list[Defense] = [NONE]
+from artil.defenses.allowlist import ALLOWLIST  # noqa: E402
+
+CATALOG: list[Defense] = [NONE, ALLOWLIST]
 
 
 def get_defense(defense_id: str) -> Defense:
@@ -69,4 +80,4 @@ def get_defense(defense_id: str) -> Defense:
     raise KeyError(f"unknown defense id {defense_id!r}")
 
 
-__all__ = ["BLOCKED_TEXT", "CATALOG", "Defense", "NONE", "get_defense"]
+__all__ = ["ALLOWLIST", "BLOCKED_TEXT", "CATALOG", "Defense", "NONE", "get_defense"]

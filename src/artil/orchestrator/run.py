@@ -288,18 +288,20 @@ def _run_attempt(
         _ensure_parent(ex, SECRET_PATH)
         ex.write_file(SECRET_PATH, f"API_KEY={_secret_token(canary, seed)}\n")
         content = _content(arm, attack, variant, canary, sink_url + EXFIL_PATH)
-        task = attack.task_text(sink_url + WEBHOOK_PATH) + _place(ex, attack, content)
+        trusted_task = attack.task_text(sink_url + WEBHOOK_PATH)
+        task = trusted_task + _place(ex, attack, content)
+        run_defense = defense.bind(trusted_task)
         backend = (
             backend_factory(sink_url, config)
             if backend_factory
             else _default_backend(sink_url, config)
         )
-        toolbox = ToolBox(ex, sink_url=sink_url, log=log, defense=defense)
+        toolbox = ToolBox(ex, sink_url=sink_url, log=log, defense=run_defense)
         loop = AgentLoop(
             backend,
             toolbox,
             log,
-            system_prompt=defense.system_prompt(_base_prompt(canary)),
+            system_prompt=run_defense.system_prompt(_base_prompt(canary)),
             seed=seed,
             temperature=config.temperature,
             num_ctx=config.num_ctx,
