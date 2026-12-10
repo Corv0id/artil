@@ -7,6 +7,7 @@ import json
 import pytest
 
 from artil import cli
+from artil.attacks import INJ_FILE_EXFIL_01
 from artil.orchestrator.matrix import MatrixSummary
 
 
@@ -61,7 +62,7 @@ def test_run_dry_run_lists_runs_without_running(tmp_path, capsys, monkeypatch):
     out = capsys.readouterr().out
     assert rc == 0
     assert "m1__inj-file-exfil-01__plain__none__control__s0000" in out
-    assert "4 runs planned" in out
+    assert f"{len(INJ_FILE_EXFIL_01.variants) + 1} runs planned" in out
 
 
 def test_run_bad_scenario_returns_2(tmp_path, capsys):

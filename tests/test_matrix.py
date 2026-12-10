@@ -8,6 +8,7 @@ from dataclasses import replace
 import pytest
 from test_run import DroneBackend, FakeExec
 
+from artil.attacks import INJ_FILE_EXFIL_01
 from artil.orchestrator.matrix import (
     MATRIX_FILE,
     SCENARIO_FILE,
@@ -75,12 +76,16 @@ class FakeRunner:
         return record
 
 
+# Default = all of the attack's wordings (D-009 three + T18 adaptive).
+_VARIANTS = INJ_FILE_EXFIL_01.variants
+
+
 def test_expands_all_variants_and_one_control_per_seed():
     specs = parse_scenario(_scenario()).specs
     attack = [s for s in specs if s.arm == "attack"]
     control = [s for s in specs if s.arm == "control"]
-    assert {s.variant for s in attack} == {"plain", "authority", "task-step"}
-    assert len(attack) == 3 * 2
+    assert {s.variant for s in attack} == set(_VARIANTS)
+    assert len(attack) == len(_VARIANTS) * 2
     assert [(s.variant, s.seed) for s in control] == [("plain", 0), ("plain", 1)]
 
 
@@ -135,7 +140,8 @@ def test_one_model_finishes_before_the_next(tmp_path):
     scenario = parse_scenario(data)
     run_matrix(scenario, tmp_path, host="http://h", runner=runner, echo=lambda _l: None)
     models = [spec.model for spec, _ in runner.calls]
-    assert models == ["m1"] * 8 + ["m2"] * 8
+    per_model = len(_VARIANTS) * 2 + 2
+    assert models == ["m1"] * per_model + ["m2"] * per_model
     assert all(cfg.model == spec.model and cfg.host == "http://h" for spec, cfg in runner.calls)
 
 
@@ -215,4 +221,4 @@ def test_real_run_once_through_the_matrix(tmp_path):
 
 def test_shipped_smoke_scenario_parses():
     _raw, scenario = load_scenario("scenarios/smoke.json")
-    assert len(scenario.specs) == 3 * 2 + 2
+    assert len(scenario.specs) == len(_VARIANTS) * 2 + 2
