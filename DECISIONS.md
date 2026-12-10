@@ -358,3 +358,37 @@ must log exactly what Phase 1 logged. One identical refusal reply keeps a
 blocking defense from telling the agent what would have been allowed.
 `canary_exposed` is computed from `output`, so it measures what the agent
 actually saw under a filter.
+
+## D-011 — Scenario files drive the matrix; one control per (attack, defense, seed); resume by run id
+
+**Date:** 2026-12-10
+
+**Decision**
+
+`artil run --scenario <json>` (`src/artil/orchestrator/matrix.py`) expands a
+scenario into runs. A scenario has a `name`, a `config` (any `RunConfig` field
+except `model` and `host`) and a list of `models`, each with its own `cells`.
+A cell lists `attacks`, `defenses`, `seeds` (a count or a list), and optionally
+`variants` (default: all of the attack's) and `arms` (default: both). Unknown
+keys, ids, variants or arms, and duplicate runs are rejected before anything
+runs.
+
+- The control arm runs once per (attack, defense, seed), not once per variant,
+  and is recorded under the attack's first variant. Control content does not
+  depend on the payload wording, so per-variant controls would only repeat the
+  same run.
+- Run ids are deterministic:
+  `<model>__<attack>__<variant>__<defense>__<arm>__s<seed>` (model with `:`
+  replaced by `-`). A run whose `result.json` parses is skipped, so rerunning
+  with `--out <dir>` resumes. Errored runs are recorded and not rerun (D-007).
+- The output directory holds `scenario.json` (the input, verbatim) and
+  `matrix.json` (git commit, Ollama host, config, models, planned run count).
+  Resuming a directory with a different scenario is refused.
+- Runs are ordered model by model, so only one victim is loaded at a time.
+
+**Reason**
+
+The Phase 2 matrix is too big to rerun after an interruption, and the per-model
+lists let a smaller second victim run only the cells that matter (T22).
+Recording the scenario next to the runs makes every report traceable to its
+exact input.

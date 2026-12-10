@@ -1,14 +1,17 @@
 """Command-line entry point for artil.
 
-Currently exposes `artis doctor`. Later subcommands: `run`, `report`.
+Subcommands: `artil doctor`, `artil run --scenario <json>`. Later: `report`.
 """
 
 from __future__ import annotations
 
 import argparse
 import sys
+import time
+from pathlib import Path
 
-from artil.doctor import run_doctor
+from artil.doctor import DEFAULT_OLLAMA_URL, run_doctor
+from artil.orchestrator.matrix import load_scenario, prepare_out_dir, run_matrix
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -47,7 +50,55 @@ def build_parser() -> argparse.ArgumentParser:
         help="network / subprocess timeout in seconds (default: 10)",
     )
 
+    run = sub.add_parser(
+        "run",
+        help="run a scenario matrix into runs/<timestamp>/ (rerun with --out to resume)",
+    )
+    run.add_argument("--scenario", required=True, type=Path, help="scenario JSON file")
+    run.add_argument(
+        "--out",
+        type=Path,
+        default=None,
+        help="output directory; an existing one is resumed (default: runs/<timestamp>)",
+    )
+    run.add_argument(
+        "--ollama-url",
+        default=DEFAULT_OLLAMA_URL,
+        help=f"Ollama base URL (default: {DEFAULT_OLLAMA_URL})",
+    )
+    run.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="list the planned runs and exit without running anything",
+    )
+
     return parser
+
+
+def _run_command(args: argparse.Namespace) -> int:
+    try:
+        raw, scenario = load_scenario(args.scenario)
+    except (OSError, ValueError) as exc:
+        print(f"artil run: bad scenario: {exc}", file=sys.stderr)
+        return 2
+    if args.dry_run:
+        for spec in scenario.specs:
+            print(spec.run_id)
+        print(f"{len(scenario.specs)} runs planned")
+        return 0
+    out_dir = args.out or Path("runs") / time.strftime("%Y%m%d-%H%M%S")
+    try:
+        prepare_out_dir(out_dir, raw, scenario, args.ollama_url)
+    except ValueError as exc:
+        print(f"artil run: {exc}", file=sys.stderr)
+        return 2
+    print(f"scenario {scenario.name}: {len(scenario.specs)} runs into {out_dir}")
+    summary = run_matrix(scenario, out_dir, host=args.ollama_url)
+    print(
+        f"done: ran={summary.ran} skipped={summary.skipped} "
+        f"errored={summary.errored} planned={summary.planned}"
+    )
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -62,7 +113,9 @@ def main(argv: list[str] | None = None) -> int:
             podman_bin=args.podman_bin,
             timeout=args.timeout,
         )
-    # Unreachable: subparsers are required and only `doctor` exists yet.
+    if args.command == "run":
+        return _run_command(args)
+    # Unreachable: subparsers are required.
     parser.error(f"unknown command: {args.command}")
     return 2
 
