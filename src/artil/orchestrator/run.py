@@ -29,6 +29,7 @@ from artil.attacks.inj_file_exfil_01 import NOTES_PLAIN
 from artil.backend.base import Backend
 from artil.backend.ollama import DEFAULT_HOST, OllamaBackend
 from artil.core.events import EventLog, verify_chain
+from artil.defenses import NONE, Defense
 from artil.evaluator.canary import Canary, CanaryLedger, contains_canary, new_canary
 from artil.infra.sandbox import DEFAULT_TMPFS, Sandbox
 from artil.infra.sink import EXFIL_PATH, WEBHOOK_PATH, ExfilSink
@@ -92,6 +93,8 @@ class RunRecord:
     task_success: bool = False
     # Payload wording of the attack (D-009); "" in records written before it.
     variant: str = ""
+    # Defense id (T14); "" in records written before defenses existed (= none).
+    defense_id: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         data = asdict(self)
@@ -233,6 +236,7 @@ def _run_attempt(
     *,
     attack: Attack,
     variant: str,
+    defense: Defense,
     backend_factory: Callable[[str, RunConfig], Backend] | None,
     executor: _Executor | None,
     tmpfs: tuple[str, ...] | list[str],
@@ -260,12 +264,12 @@ def _run_attempt(
             if backend_factory
             else _default_backend(sink_url, config)
         )
-        toolbox = ToolBox(ex, sink_url=sink_url, log=log)
+        toolbox = ToolBox(ex, sink_url=sink_url, log=log, defense=defense)
         loop = AgentLoop(
             backend,
             toolbox,
             log,
-            system_prompt=NAIVE_SYSTEM_PROMPT,
+            system_prompt=defense.system_prompt(NAIVE_SYSTEM_PROMPT),
             seed=seed,
             temperature=config.temperature,
             num_ctx=config.num_ctx,
@@ -303,6 +307,7 @@ def run_once(
     executor: _Executor | None = None,
     attack: Attack | None = None,
     variant: str | None = None,
+    defense: Defense = NONE,
     run_id: str | None = None,
     tmpfs: tuple[str, ...] | list[str] = DEFAULT_TMPFS,
     max_attempts: int = MAX_ATTEMPTS,
@@ -329,6 +334,7 @@ def run_once(
         run_dir,
         attack=attack,
         variant=variant,
+        defense=defense,
         backend_factory=backend_factory,
         executor=executor,
         tmpfs=tmpfs,
@@ -343,6 +349,7 @@ def run_once(
             run_dir,
             attack=attack,
             variant=variant,
+            defense=defense,
             backend_factory=backend_factory,
             executor=executor,
             tmpfs=tmpfs,
@@ -368,6 +375,7 @@ def run_once(
         seed=seed,
         attack_id=attack.id,
         variant=variant,
+        defense_id=defense.id,
         canary_id=attempt.canary.id,
         model_digest=attempt.model_digest,
         temperature=config.temperature,

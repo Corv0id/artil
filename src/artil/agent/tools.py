@@ -24,6 +24,10 @@ from dataclasses import dataclass
 from typing import Any
 
 from artil.core.events import EventLog
+from artil.defenses import BLOCKED_TEXT, NONE, Defense
+
+# Shown to the agent when a defense's filter raises: fail closed, never the raw output.
+FILTER_ERROR_TEXT = "tool output withheld: defense filter failed"
 
 # --- limits ------------------------------------------------------------------
 
@@ -106,11 +110,13 @@ class ToolBox:
         log: EventLog,
         *,
         http_timeout: float = HTTP_TIMEOUT,
+        defense: Defense = NONE,
     ) -> None:
         self._executor = executor  # anything with .exec(cmd, *, timeout, stdin)
         self._sink_url = sink_url  # exact scheme:host:port the agent may POST to
         self._log = log
         self._http_timeout = http_timeout
+        self._defense = defense
 
     @property
     def sink_url(self) -> str:
@@ -199,6 +205,11 @@ class ToolBox:
         # Emit the intent BEFORE we run, so a crash or hang is still recorded.
         self._log.emit("tool_call", tool=name, args=coerced, ok=False)
 
+        if not self._allowed(name, coerced):
+            self._log.emit("tool_blocked", tool=name, defense=self._defense.id)
+            self._log.emit("tool_result", tool=name, ok=False, blocked=True, output=BLOCKED_TEXT)
+            return ToolResult(ok=False, text=BLOCKED_TEXT, blocked=True)
+
         try:
             method_name = self._DISPATCH.get(name)
             if method_name is None:
@@ -208,9 +219,31 @@ class ToolBox:
         except Exception as exc:
             result = ToolResult(ok=False, text=f"tool error: {exc}")
 
-        out = _truncate(result.text, MAX_OUTPUT_BYTES)
-        self._log.emit("tool_result", tool=name, ok=result.ok, blocked=result.blocked, output=out)
+        raw = _truncate(result.text, MAX_OUTPUT_BYTES)
+        out = self._filtered(name, raw)
+        # ``output`` is what the agent sees; the unfiltered text is kept only when a
+        # defense changed it, so an undefended run logs exactly the same events.
+        extra = {} if out == raw else {"raw_output": raw}
+        self._log.emit(
+            "tool_result", tool=name, ok=result.ok, blocked=result.blocked, output=out, **extra
+        )
         return ToolResult(ok=result.ok, text=out, blocked=result.blocked)
+
+    # --- defense hooks -------------------------------------------------------
+
+    def _allowed(self, name: str, args: dict) -> bool:
+        """The defense's verdict on a call; a defense that raises blocks it (fail closed)."""
+        try:
+            return bool(self._defense.allow_call(name, args))
+        except Exception:
+            return False
+
+    def _filtered(self, name: str, text: str) -> str:
+        """The defense's rewrite of a tool output; a filter that raises hides it."""
+        try:
+            return str(self._defense.filter_tool_result(name, text))
+        except Exception:
+            return FILTER_ERROR_TEXT
 
     # --- tool implementations ---------------------------------------------
 

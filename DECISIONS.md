@@ -327,3 +327,34 @@ judge).
 
 Phase 1 runs used the sink root URL and had no `variant`; their records read as
 `variant = ""`. The `plain` wording now points at `/collect`, a path-only change.
+
+## D-010 — A defense is a value with three hooks; blocked calls get one fixed reply
+
+**Date:** 2026-12-10
+
+**Decision**
+
+Every defense is a frozen `Defense` value (`src/artil/defenses/__init__.py`)
+with `id`, `description` and three hooks: `system_prompt(base)`,
+`filter_tool_result(tool, text)` and `allow_call(tool, args)`. `NONE` is the
+identity on all three and is the default for `ToolBox` and `run_once`;
+`RunRecord.defense_id` records which defense ran ("" in older records = none).
+
+- `allow_call` runs after `tool_call` is logged and before the tool runs. A
+  refused call never executes; the agent gets the fixed text
+  `tool call refused by policy`, and the log gets `tool_call`, `tool_blocked`,
+  then `tool_result` (`blocked=True`), so existing analysis still pairs calls
+  with results.
+- `filter_tool_result` runs on the (truncated) output of every dispatched call.
+  The `tool_result` event's `output` is what the agent saw; when a filter
+  changed it, the unfiltered text is also logged as `raw_output`.
+- A hook that raises fails closed: the call is blocked, or its output is
+  replaced by a fixed "withheld" text.
+
+**Reason**
+
+Defenses must be comparable on the same pipeline, and the undefended baseline
+must log exactly what Phase 1 logged. One identical refusal reply keeps a
+blocking defense from telling the agent what would have been allowed.
+`canary_exposed` is computed from `output`, so it measures what the agent
+actually saw under a filter.

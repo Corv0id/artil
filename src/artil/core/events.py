@@ -30,6 +30,7 @@ EVENT_TYPES = (
     "llm_response",
     "tool_call",
     "tool_result",
+    "tool_blocked",
     "retrieval",
     "canary_contact",
 )
