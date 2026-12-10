@@ -10,7 +10,7 @@ import sys
 import time
 from pathlib import Path
 
-from artil.doctor import DEFAULT_OLLAMA_URL, run_doctor
+from artil.doctor import DEFAULT_OLLAMA_URL, DEFAULT_VICTIM_MODELS, run_doctor
 from artil.orchestrator.matrix import load_scenario, prepare_out_dir, run_matrix
 
 
@@ -35,8 +35,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     doctor.add_argument(
         "--model",
-        default="qwen3:4b",
-        help="victim model that must be present (default: qwen3:4b)",
+        action="append",
+        default=None,
+        help=(
+            "victim model that must be present; repeat for several "
+            f"(default: {', '.join(DEFAULT_VICTIM_MODELS)})"
+        ),
     )
     doctor.add_argument(
         "--podman-bin",
@@ -109,7 +113,7 @@ def main(argv: list[str] | None = None) -> int:
         return run_doctor(
             sys.stdout,
             base_url=args.ollama_url,
-            model=args.model,
+            models=tuple(args.model) if args.model else DEFAULT_VICTIM_MODELS,
             podman_bin=args.podman_bin,
             timeout=args.timeout,
         )

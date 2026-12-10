@@ -136,11 +136,23 @@ def test_run_doctor_all_pass():
     result = doctor.run_doctor(
         capture,
         json_get=lambda *a, **k: {},
-        models_get=lambda *a, **k: [{"name": "qwen3:4b"}],
+        models_get=lambda *a, **k: [{"name": "qwen3:4b"}, {"name": "llama3.1:8b"}],
         runner=lambda *a, **k: FakeProc(0, stdout='[{"Name": "m", "Running": true}]'),
     )
     assert result == 0
-    assert "all 3 check(s) passed" in capture.getvalue().replace("\n", " ")
+    assert "all 4 check(s) passed" in capture.getvalue().replace("\n", " ")
+
+
+def test_run_doctor_reports_a_missing_second_victim():
+    capture = _CaptureStream()
+    result = doctor.run_doctor(
+        capture,
+        json_get=lambda *a, **k: {},
+        models_get=lambda *a, **k: [{"name": "qwen3:4b"}],
+        runner=lambda *a, **k: FakeProc(0, stdout='[{"Name": "m", "Running": true}]'),
+    )
+    assert result == 1
+    assert "ollama pull llama3.1:8b" in capture.getvalue()
 
 
 def test_run_doctor_one_fail():

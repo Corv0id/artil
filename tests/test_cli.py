@@ -23,7 +23,7 @@ def test_parse_args_defaults(monkeypatch):
     monkeypatch.setattr(cli, "run_doctor", fake_run_doctor)
     rc = cli.main(["doctor", "--model", "llama3.1:8b-instruct", "--ollama-url", "http://x/y"])
     assert rc == 0
-    assert captured["model"] == "llama3.1:8b-instruct"
+    assert captured["models"] == ("llama3.1:8b-instruct",)
     assert captured["base_url"] == "http://x/y"
 
 
@@ -34,6 +34,20 @@ def test_main_returns_failure_code(monkeypatch):
 
     monkeypatch.setattr(cli, "run_doctor", fake_run_doctor)
     assert cli.main(["doctor"]) == 1
+
+
+def test_doctor_checks_both_victims_by_default(monkeypatch):
+    captured = {}
+
+    def fake_run_doctor(out, **kwargs):
+        captured.update(kwargs)
+        return 0
+
+    monkeypatch.setattr(cli, "run_doctor", fake_run_doctor)
+    assert cli.main(["doctor"]) == 0
+    assert captured["models"] == ("qwen3:4b", "llama3.1:8b")
+    assert cli.main(["doctor", "--model", "a:1", "--model", "b:2"]) == 0
+    assert captured["models"] == ("a:1", "b:2")
 
 
 def test_no_command_errors(capsys):

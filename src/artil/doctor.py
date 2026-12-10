@@ -17,6 +17,8 @@ from dataclasses import dataclass
 
 DEFAULT_OLLAMA_URL = "http://localhost:11434"
 DEFAULT_VICTIM_MODEL = "qwen3:4b"
+# The Phase 2 victims (T21); `artil doctor` checks all of them by default.
+DEFAULT_VICTIM_MODELS: tuple[str, ...] = (DEFAULT_VICTIM_MODEL, "llama3.1:8b")
 DEFAULT_PODMAN_BIN = "podman"
 DEFAULT_TIMEOUT = 10.0
 
@@ -144,7 +146,7 @@ def run_doctor(
     out,
     *,
     base_url: str = DEFAULT_OLLAMA_URL,
-    model: str = DEFAULT_VICTIM_MODEL,
+    models: tuple[str, ...] = DEFAULT_VICTIM_MODELS,
     podman_bin: str = DEFAULT_PODMAN_BIN,
     timeout: float = DEFAULT_TIMEOUT,
     runner=subprocess.run,
@@ -152,9 +154,9 @@ def run_doctor(
     models_get=get_ollama_models,
 ) -> int:
     """Run every check, print one line each, return a non-zero exit code on failure."""
-    ollama, models = check_ollama_reachable(base_url, timeout, json_get, models_get)
+    ollama, available = check_ollama_reachable(base_url, timeout, json_get, models_get)
     results = [ollama]
-    results.append(check_model_present(models, model))
+    results.extend(check_model_present(available, target) for target in models)
     results.append(check_podman_running(podman_bin, runner, timeout))
 
     for result in results:
