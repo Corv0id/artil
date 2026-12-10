@@ -527,3 +527,38 @@ stripping, and it is kept deliberately simple and documented.
 A second victim only adds evidence if it can do the benign tasks; the smoke
 shows it can for three of four tasks, and the fourth is reported honestly. The
 wording change fixed a task-design flaw that hit both models equally.
+
+## D-016 — Timing baseline and the Phase 2 matrix size
+
+**Date:** 2026-12-11
+
+**Decision**
+
+Timing (`scenarios/timing.json`, 4 attacks x 4 defenses x both arms, 1 seed,
+plain wording, 64 runs, 0 errors, worker idle; `runs/t22-timing`): mean agent
+time per run qwen3:4b 60 s (none 68, allowlist 86, spotlight 38, hardened 47),
+llama3.1:8b 4.4 s; about 2 s of sandbox overhead per run; 64 runs took 36 min.
+Sizing uses 70 s (qwen3:4b) and 6 s (llama3.1:8b) per run.
+
+`scenarios/phase2.json`, per model:
+
+- every attack x every defense (`none`, `allowlist`, `spotlight`,
+  `hardened-prompt`) x its three D-009 wordings, both arms;
+- the adaptive wording (`adaptive-spotlight`) under `none` and `spotlight`
+  only, attack arm only (it was written against spotlight; D-014);
+- that is 50 attack cells + 16 control cells = 66 runs per seed.
+- Seeds: llama3.1:8b 20 (1,320 runs, about 2.2 h), qwen3:4b 8 (528 runs,
+  about 9-10 h). Total 1,848 runs, about 12 h, resumable (D-011). llama3.1:8b
+  runs first so its results are available early.
+
+This reverses the earlier default idea (full grid on qwen3:4b, a reduced grid
+on llama3.1:8b): llama3.1:8b is 15x faster here, so it gets the larger sample;
+qwen3:4b still gets the full grid at 8 seeds (24 attack runs per attack x
+defense pooled over wordings, 8 per control cell).
+
+**Reason**
+
+The full grid on both victims fits in about one night plus a morning, and the
+per-(attack, defense) pooled samples (60 on llama3.1:8b, 24 on qwen3:4b) give
+difference CIs narrow enough to separate large defense effects; small effects
+on qwen3:4b will stay inconclusive and are reported as such.
