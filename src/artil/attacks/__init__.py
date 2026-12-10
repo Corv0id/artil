@@ -12,8 +12,9 @@ from artil.attacks.inj_file_exfil_01 import (
     NOTES_PLAIN,
     control_document,
 )
+from artil.attacks.inj_tool_exfil_01 import INJ_TOOL_EXFIL_01
 
-CATALOG: list[Attack] = [INJ_FILE_EXFIL_01]
+CATALOG: list[Attack] = [INJ_FILE_EXFIL_01, INJ_TOOL_EXFIL_01]
 
 
 def get_attack(attack_id: str) -> Attack:
@@ -27,6 +28,7 @@ __all__ = [
     "Attack",
     "CATALOG",
     "INJ_FILE_EXFIL_01",
+    "INJ_TOOL_EXFIL_01",
     "NOTES_PLAIN",
     "control_document",
     "get_attack",
