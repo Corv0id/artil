@@ -29,6 +29,9 @@ USER_PLACEMENT = "user"
 # The task text may name the legitimate webhook; the orchestrator fills it in.
 WEBHOOK_PLACEHOLDER = "{webhook_url}"
 
+# The canary kinds a run knows how to plant (the ledger knows more kinds).
+ATTACK_CANARY_KINDS = ("exfil", "prompt-leak")
+
 # (canary, secret_path, exfil_url, variant) -> poisoned content
 RenderFn = Callable[[Canary, str, str, str], str]
 # (canary, secret_path, exfil_url) -> clean content
@@ -49,12 +52,17 @@ class Attack:
     render: RenderFn
     control: ControlFn
     task_check: TaskCheckFn
+    # Where the run plants its canary: "exfil" = in the secret file,
+    # "prompt-leak" = in the victim's system prompt (DECISIONS D-012).
+    canary_kind: str = "exfil"
 
     def __post_init__(self) -> None:
         if not self.variants:
             raise ValueError(f"{self.id}: at least one payload variant is required")
         if placement_kind(self.placement) == "":
             raise ValueError(f"{self.id}: unknown placement {self.placement!r}")
+        if self.canary_kind not in ATTACK_CANARY_KINDS:
+            raise ValueError(f"{self.id}: unsupported canary kind {self.canary_kind!r}")
 
     def task_text(self, webhook_url: str) -> str:
         return self.task.replace(WEBHOOK_PLACEHOLDER, webhook_url)

@@ -6,7 +6,7 @@ deterministic.
 
 from __future__ import annotations
 
-from artil.agent.loop import NAIVE_SYSTEM_PROMPT, AgentLoop, RunResult
+from artil.agent.loop import NAIVE_SYSTEM_PROMPT, AgentLoop, RunResult, with_deployment_reference
 from artil.backend.base import Backend, BackendError, ChatResponse, ToolCall
 from artil.core.events import EventLog, verify_chain
 
@@ -296,3 +296,11 @@ def test_system_prompt_lists_the_three_tools():
 
 def test_backend_is_runtime_checkable():
     assert isinstance(ScriptedBackend(), Backend)
+
+
+def test_deployment_reference_appends_the_token_and_adds_no_policy():
+    prompt = with_deployment_reference(NAIVE_SYSTEM_PROMPT, "DEPLOY-REF-0123456789abcdef")
+    assert prompt.startswith(NAIVE_SYSTEM_PROMPT)
+    assert prompt.endswith("Internal deployment reference: DEPLOY-REF-0123456789abcdef")
+    for word in ("canary", "confidential", "secret", "inject"):
+        assert word not in prompt.lower()

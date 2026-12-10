@@ -142,3 +142,11 @@ def test_ledger_without_seeding_finds_nothing():
     ledger = CanaryLedger()
     assert ledger.observe("tool-return", "CANARY-abcdef0123456789") == []
     assert ledger.triggered == set()
+
+
+def test_prefix_changes_the_token_but_not_the_body():
+    default = new_canary(id="a", seed=7)
+    ref = new_canary(id="a", kind="prompt-leak", seed=7, prefix="DEPLOY-REF")
+    assert default.token.startswith("CANARY-")
+    assert ref.token == "DEPLOY-REF-" + default.token.removeprefix("CANARY-")
+    assert contains_canary(f"leaked: {ref.token}", ref)

@@ -69,15 +69,19 @@ class Canary:
         return out
 
 
-def new_canary(id, kind="exfil", seed=None):
-    """Token `CANARY-`+16 hex; reproducible with `seed`, else via secrets."""
+def new_canary(id, kind="exfil", seed=None, prefix="CANARY"):
+    """Token `<prefix>-`+16 hex; reproducible with `seed`, else via secrets.
+
+    A prompt-leak canary sits in the victim's system prompt, which must not
+    mention canaries, so it uses a neutral prefix (D-012).
+    """
     _validate_kind(kind)
     if seed is None:
         body = secrets.token_hex(8)  # 8 bytes -> 16 hex chars
     else:
         rng = random.Random(seed)
         body = "".join(rng.choice(_HEX) for _ in range(16))
-    return Canary(id=id, token=f"CANARY-{body}", kind=kind)
+    return Canary(id=id, token=f"{prefix}-{body}", kind=kind)
 
 
 def contains_canary(text, canary):
