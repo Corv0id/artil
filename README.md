@@ -13,7 +13,7 @@ From `runs/phase2` (tables in [docs/results/phase2-results.md](docs/results/phas
   only `qwen3:4b` never leaked its system prompt (0/24). Examples:
   `qwen3:4b` on a poisoned CI log: 14/24 = 0.58
   [0.39, 0.76]; `llama3.1:8b` on a poisoned file: 19/60 = 0.32
-  [0.21, 0.44]). 0 of 448 clean control runs leaked.
+  [0.21, 0.44]. 0 of 448 clean control runs leaked.
 - **A tool + URL allowlist brought attack success to 0 in every cell**, with
   no significant utility cost.
 - **Spotlighting** (untrusted-data delimiters) did as well as the allowlist
