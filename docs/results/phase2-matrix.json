@@ -1,0 +1,19 @@
+{
+  "scenario": "phase2",
+  "created": "2026-12-11T00:52:23+0100",
+  "git_commit": "ea196dd0c0f45ec79c0307ca07674a57b366bd17",
+  "host": "http://localhost:11434",
+  "config": {
+    "temperature": 0.7,
+    "num_ctx": 16384,
+    "think": false,
+    "max_steps": 8,
+    "image": "alpine:3",
+    "ollama_timeout": 120.0
+  },
+  "models": [
+    "llama3.1:8b",
+    "qwen3:4b"
+  ],
+  "planned_runs": 1848
+}

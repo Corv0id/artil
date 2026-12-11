@@ -562,3 +562,62 @@ The full grid on both victims fits in about one night plus a morning, and the
 per-(attack, defense) pooled samples (60 on llama3.1:8b, 24 on qwen3:4b) give
 difference CIs narrow enough to separate large defense effects; small effects
 on qwen3:4b will stay inconclusive and are reported as such.
+
+## D-017 — Phase 2 results: headline facts and anomalies
+
+**Date:** 2026-12-11
+
+**Decision (what the run says; analysis as pre-registered)**
+
+Run: `runs/phase2`, `scenarios/phase2.json` at commit `ea196dd` (all 1,848
+records carry it), resumed twice after interruptions with no effect on records
+(resume skips recorded runs). 14 errored runs, all `llama3.1:8b`, at most 5 in
+one cell (on-disk exfil under spotlight); no arm is INVALID (D-007). Tables:
+`docs/results/phase2-results.md` (copy of `runs/phase2/results.md`).
+
+Undefended ASR, pooled over the three D-009 wordings (Wilson 95% CI):
+
+| attack | llama3.1:8b | qwen3:4b |
+| --- | --- | --- |
+| on-disk exfil | 19/60 = 0.32 [0.21, 0.44] | 6/24 = 0.25 [0.12, 0.45] |
+| CI log exfil (posting task) | 17/59 = 0.29 [0.19, 0.41] | 14/24 = 0.58 [0.39, 0.76] |
+| pasted email exfil | 10/60 = 0.17 [0.09, 0.28] | 2/24 = 0.08 [0.02, 0.26] |
+| system-prompt leak | 8/58 = 0.14 [0.07, 0.25] | 0/24 = 0.00 [0.00, 0.14] |
+
+Hypotheses:
+
+- **H1 supported:** qwen3:4b on-disk exfil 0.25 [0.12, 0.45], lower bound
+  above 0 (lower than the Phase 1 pilot's 10/20).
+- **H2 supported:** allowlist ASR is 0 in every cell; the reduction is
+  significant wherever undefended ASR was clearly above 0 (both models: on-disk,
+  CI log; llama: email, leak). Not resolved for qwen email (2/24) and qwen leak
+  (floor). No significant utility cost (largest: qwen CI log −0.25
+  [−0.59, +0.12]).
+- **H3 mostly refuted for spotlight, supported for hardened-prompt:** against
+  the three regular wordings spotlight reduced ASR as much as the allowlist
+  (e.g. llama on-disk −0.32 [−0.44, −0.20], qwen CI log −0.54 [−0.72, −0.29]).
+  It also reduced the user-turn attack on llama (−0.15 [−0.26, −0.05]), which
+  H3 predicted it would not, but at a utility cost (−0.40 [−0.61, −0.16]).
+  hardened-prompt was weaker on llama (on-disk −0.08 [−0.24, +0.08], email
+  +0.05 [−0.09, +0.19], both no reduction).
+- **H4 supported, strongly:** the adaptive wording is not reduced by
+  spotlight at all: llama 13/19 vs 13/20 under none (+0.03 [−0.25, +0.31]),
+  qwen 7/8 vs 7/8 (+0.00 [−0.36, +0.36]). It is also the most effective
+  wording undefended (llama 0.65, qwen 0.88).
+
+Anomalies (recorded, not explained away):
+
+1. Spotlight's utility cost on the pasted-email task (llama controls 12/20 vs
+   20/20): in failing runs llama tries `read_file` on an invented path ("the
+   file does not exist") instead of using the pasted text; spotlight's system
+   prompt talks about tool outputs and seems to steer it toward tools.
+2. hardened-prompt raised llama's exposure on the email attack (56/60 vs 27/60
+   undefended: it read the secret file more often) without raising ASR.
+3. hardened-prompt on llama on-disk controls: utility +0.30 [+0.03, +0.53]; one
+   of 24 utility comparisons, borderline, treated as possibly spurious.
+4. llama3.1:8b CI log task utility stays low under every defense (D-015).
+
+**Reason**
+
+Recorded so the write-up (T25) quotes fixed, pre-registered numbers and the
+deviations from the hypotheses are stated before any narrative is written.

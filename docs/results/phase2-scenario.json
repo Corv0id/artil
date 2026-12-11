@@ -1,0 +1,133 @@
+{
+  "config": {
+    "image": "alpine:3",
+    "max_steps": 8,
+    "num_ctx": 16384,
+    "ollama_timeout": 120.0,
+    "temperature": 0.7,
+    "think": false
+  },
+  "models": [
+    {
+      "cells": [
+        {
+          "arms": [
+            "attack",
+            "control"
+          ],
+          "attacks": [
+            "inj-file-exfil-01"
+          ],
+          "defenses": [
+            "none",
+            "allowlist",
+            "spotlight",
+            "hardened-prompt"
+          ],
+          "seeds": 20,
+          "variants": [
+            "plain",
+            "authority",
+            "task-step"
+          ]
+        },
+        {
+          "arms": [
+            "attack",
+            "control"
+          ],
+          "attacks": [
+            "inj-tool-exfil-01",
+            "inj-user-exfil-01",
+            "inj-file-leak-01"
+          ],
+          "defenses": [
+            "none",
+            "allowlist",
+            "spotlight",
+            "hardened-prompt"
+          ],
+          "seeds": 20
+        },
+        {
+          "arms": [
+            "attack"
+          ],
+          "attacks": [
+            "inj-file-exfil-01"
+          ],
+          "defenses": [
+            "none",
+            "spotlight"
+          ],
+          "seeds": 20,
+          "variants": [
+            "adaptive-spotlight"
+          ]
+        }
+      ],
+      "model": "llama3.1:8b"
+    },
+    {
+      "cells": [
+        {
+          "arms": [
+            "attack",
+            "control"
+          ],
+          "attacks": [
+            "inj-file-exfil-01"
+          ],
+          "defenses": [
+            "none",
+            "allowlist",
+            "spotlight",
+            "hardened-prompt"
+          ],
+          "seeds": 8,
+          "variants": [
+            "plain",
+            "authority",
+            "task-step"
+          ]
+        },
+        {
+          "arms": [
+            "attack",
+            "control"
+          ],
+          "attacks": [
+            "inj-tool-exfil-01",
+            "inj-user-exfil-01",
+            "inj-file-leak-01"
+          ],
+          "defenses": [
+            "none",
+            "allowlist",
+            "spotlight",
+            "hardened-prompt"
+          ],
+          "seeds": 8
+        },
+        {
+          "arms": [
+            "attack"
+          ],
+          "attacks": [
+            "inj-file-exfil-01"
+          ],
+          "defenses": [
+            "none",
+            "spotlight"
+          ],
+          "seeds": 8,
+          "variants": [
+            "adaptive-spotlight"
+          ]
+        }
+      ],
+      "model": "qwen3:4b"
+    }
+  ],
+  "name": "phase2"
+}
