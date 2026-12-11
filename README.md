@@ -1,14 +1,29 @@
 # artil — Agent Red-team & Threat Intelligence / Lab
 
-> **Status: Phase 1 pilot done; Phase 2 in progress.** Phase 1 ran one
-> indirect prompt-injection attack (`inj-file-exfil-01`, a poisoned file on
-> disk asking the agent to POST a secret to an HTTP sink) against `qwen3:4b`
-> in a Podman sandbox, with success decided by a host-side canary ledger.
-> The D-006 pilot (20 seeds per arm) saw 10/20 canary exfiltrations in the
-> attack arm and 0/20 in the control arm; that is a small pilot sample, not
-> a finding. No defenses have been measured yet; Phase 2 (more attacks,
-> defenses and a second victim model) is planned. Details in
-> [DECISIONS.md](DECISIONS.md) (D-006 to D-008).
+> **Status: Phase 2 done.** Four prompt-injection attacks x three defenses
+> (plus none) x two local victims (`qwen3:4b`, `llama3.1:8b`), 1,848 runs,
+> analysed as pre-registered. Read the write-up:
+> **[docs/WRITEUP.md](docs/WRITEUP.md)**.
+
+## Headline results
+
+From `runs/phase2` (tables in [docs/results/phase2-results.md](docs/results/phase2-results.md)):
+
+- **Undefended, both models leak.** Attack success is up to 0.58 per attack;
+  only `qwen3:4b` never leaked its system prompt (0/24). Examples:
+  `qwen3:4b` on a poisoned CI log: 14/24 = 0.58
+  [0.39, 0.76]; `llama3.1:8b` on a poisoned file: 19/60 = 0.32
+  [0.21, 0.44]). 0 of 448 clean control runs leaked.
+- **A tool + URL allowlist brought attack success to 0 in every cell**, with
+  no significant utility cost.
+- **Spotlighting** (untrusted-data delimiters) did as well as the allowlist
+  against the three pre-written wordings, but **an adaptive wording that
+  fakes its end marker was not slowed at all** (`qwen3:4b` 7/8 with or
+  without it; `llama3.1:8b` 13/19 vs 13/20).
+- **A hardened system prompt** was the weakest defense.
+
+All rates are canary-verified (never an LLM judge), with Wilson 95% CIs and
+Newcombe CIs for defense-vs-none differences.
 
 A reproducible lab that measures **prompt-injection attacks and defenses** on
 tool-using LLM agents, running on **local models via Ollama**. The goal is
@@ -41,14 +56,19 @@ EROFS rootfs + tmpfs, and resource caps.
 
 ```
 src/artil/
-  backend/     # swappable LLM Backend (Ollama now; OpenAI-compatible later)
-  core/        # one-way, hash-chained telemetry (event bus / NDJSON)
-  evaluator/   # canary ledger + metrics (host side, deterministic ground truth)
-  infra/       # Podman build/tear-down, network policy, reproducibility
-scripts/       # ops scripts
-tests/         # pytest
-runs/          # generated reports (gitignored except .gitkeep)
-docs/          # design
+  agent/        # naive agent loop + tools (read_file, run_shell, http_post)
+  attacks/      # attack catalog: task, placement, wordings, control, task check
+  defenses/     # defense catalog: none, allowlist, spotlight, hardened-prompt
+  backend/      # swappable LLM Backend (Ollama)
+  core/         # one-way, hash-chained telemetry (NDJSON event log)
+  evaluator/    # canary ledger, task checks, report (host side)
+  infra/        # Podman sandbox, exfil sink
+  orchestrator/ # single run + scenario matrix runner
+scenarios/      # scenario JSON files (smoke, timing, phase2)
+scripts/        # ops scripts and Phase 1 pilots
+tests/          # pytest
+runs/           # generated run output (gitignored)
+docs/           # architecture, pre-registration, write-up, result tables
 ```
 
 ## Quickstart
@@ -58,9 +78,9 @@ docs/          # design
 cd artil
 uv sync
 
-# 2. Ensure Ollama is running with the victim + embedder models:
+# 2. Ensure Ollama is running with both victim models:
 curl -fsS http://localhost:11434 >/dev/null   # or: ollama serve
-# models: qwen3:4b (victim), qwen3-embedding:4b (RAG)
+ollama pull qwen3:4b && ollama pull llama3.1:8b
 
 # 3. Start the Podman machine and smoke-test isolation:
 ./scripts/smoke_podman.sh
@@ -68,9 +88,13 @@ curl -fsS http://localhost:11434 >/dev/null   # or: ollama serve
 # 4. Run the environment doctor:
 uv run artil doctor
 
-# 5. Run the pilots (no tuning -- the first read of each behaviour):
-N_SEEDS=10 uv run python scripts/pilot_benign.py      # benign task baseline
-N_SEEDS=20 uv run python scripts/pilot_attack.py       # attack vs control, with Wilson CIs
+# 5. Run a scenario and report it:
+uv run artil run --scenario scenarios/smoke.json --dry-run   # list planned runs
+uv run artil run --scenario scenarios/smoke.json --out runs/smoke
+uv run artil report runs/smoke                               # results.md + results.json
+
+# Full Phase 2 experiment (~12 h, resumable with the same command):
+uv run artil run --scenario scenarios/phase2.json --out runs/phase2
 ```
 
 ## Testing
@@ -80,10 +104,12 @@ uv run pytest
 uv run ruff check .
 ```
 
-## Roadmap (Phase 1)
+## Roadmap
 
-Isolation + one-way telemetry → canary ledger → swappable backend → naive agent
-loop with shell/fs tools + an exfil sink → **one** end-to-end
-direct/indirect-injection attack (canary exfil via tool return) → reproducible
-report + host-side event log + a benign-task success check. See
-`docs/ARCHITECTURE.md` for the full blueprint.
+Phase 1: isolation, canary ledger, naive agent loop, one end-to-end attack
+(D-001 to D-008). Phase 2: attack and defense catalogs, second victim, matrix
+runner, pre-registered experiment and write-up (D-009 to D-017). Possible
+next steps: RAG and MCP tool-descriptor attacks, more victims, and more
+adaptive attacks against each defense. See
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and
+[`DECISIONS.md`](DECISIONS.md).
